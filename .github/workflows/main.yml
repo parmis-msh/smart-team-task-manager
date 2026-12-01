@@ -19,12 +19,30 @@ jobs:
         run: docker build -t smart-team-task-manager .
 
       - name: Run Docker Container
-        run: docker run -d -p 3000:3000 --name task-manager smart-team-task-manager
+        run: |
+          docker run -d -p 3000:3000 \
+            -e ADMIN_TOKEN="${{ secrets.ADMIN_TOKEN }}" \
+            -e MANAGER_TOKEN="${{ secrets.MANAGER_TOKEN }}" \
+            -e MEMBER_TOKEN="${{ secrets.MEMBER_TOKEN }}" \
+            --name task-manager smart-team-task-manager
 
       - name: Test API
         run: |
-          curl --retry 10 --retry-delay 2 --retry-connrefused http://localhost:3000/api/tasks
-          curl --retry 10 --retry-delay 2 --retry-connrefused http://localhost:3000/api/users
+          curl --retry 10 --retry-delay 2 --retry-connrefused \
+            -H "Authorization: Bearer ${{ secrets.MEMBER_TOKEN }}" \
+            http://localhost:3000/api/tasks
+
+          curl -f \
+            -H "Authorization: Bearer ${{ secrets.MANAGER_TOKEN }}" \
+            http://localhost:3000/api/users
+
+          curl -f \
+            -H "Authorization: Bearer ${{ secrets.ADMIN_TOKEN }}" \
+            http://localhost:3000/api/admin
+
+          test "$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${{ secrets.MEMBER_TOKEN }}" \
+            http://localhost:3000/api/users)" = "403"
 
       - name: Stop Container
         if: always()

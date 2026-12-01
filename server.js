@@ -1,10 +1,23 @@
 const http = require('http');
 
-const users = {
-    [process.env.ADMIN_TOKEN]: 'Admin',
-    [process.env.MANAGER_TOKEN]: 'Manager',
-    [process.env.MEMBER_TOKEN]: 'Member'
-};
+const users = {};
+
+const configuredUsers = [
+    ['ADMIN_TOKEN', 'Admin'],
+    ['MANAGER_TOKEN', 'Manager'],
+    ['MEMBER_TOKEN', 'Member']
+];
+
+for (const [key, role] of configuredUsers) {
+    const token = process.env[key];
+
+    if (token) {
+        if (users[token]) {
+            throw new Error('Duplicate authentication tokens are not allowed');
+        }
+        users[token] = role;
+    }
+}
 
 const tasks = [
     { id: 1, title: 'Study Docker', completed: false },
@@ -24,7 +37,7 @@ function authenticate(req, res) {
         return null;
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = authHeader.slice(7);
     const role = users[token];
 
     if (!role) {
@@ -50,7 +63,6 @@ const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
 
     const role = authenticate(req, res);
-
     if (!role) return;
 
     if (req.method === 'GET' && req.url === '/api/tasks') {
